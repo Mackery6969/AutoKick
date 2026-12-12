@@ -27,7 +27,7 @@ Choose with `/autokick action type:`. Kicking is the default.
 
 With the role action, make sure inactive members can still send a message or join voice somewhere (a "welcome back" channel, say). Otherwise they can't become active again to get their roles back.
 
-Members get a DM explaining what happened (if their DMs are open), and the action is posted in the log channel. Switching the action while AutoKick is on starts a new one-hour grace period.
+The action is posted in the log channel, if one is set. Members can also get a DM explaining what happened (if their DMs are open), but that's off by default: turn it on with `/autokick notify enabled:true`. Switching the action while AutoKick is on starts a new one-hour grace period.
 
 ## Who is never kicked
 
@@ -41,7 +41,7 @@ Members get a DM explaining what happened (if their DMs are open), and the actio
 - **One-hour grace period** after enabling (or lowering the day limit), so you can check `/autokick preview` and back out with `/autokick disable`.
 - **Clean slate when the bot joins.** The bot can't see history from before it was added, so everyone's clock starts on the day it started tracking. New members' clocks start when they join.
 - **Bot downtime isn't held against anyone.** If the bot is offline for a while, that time isn't counted as inactivity.
-- Kicked members get a DM (if their DMs are open) saying why and that they can rejoin.
+- **Optional DM on kick:** `/autokick notify enabled:true` DMs members (if their DMs are open) when they're kicked or marked inactive, saying why and that they can rejoin. Off by default.
 - **Optional warning DM** before a kick: `/autokick warn days:7` messages members 7 days before they'd be kicked (`days:0` turns it off; it's off by default). Nobody is kicked until the date their warning gave them, even if they were already past the limit when warnings were turned on. One warning per stretch of inactivity: being active again resets it. Members with DMs closed are still kicked on the same schedule. Warnings go out at most 10 per minute per server, and are posted in the log channel.
 
 ## Bonus features (off by default)
@@ -133,6 +133,7 @@ The bot needs **Ban Members**, **Moderate Members** and/or **Manage Roles** in t
 | `/autokick days days:` | Change the limit (1–365 days, default 30) |
 | `/autokick action type: [ban-days:]` | What happens to inactive members: kick (default), give/take roles, temporary ban, or soft ban |
 | `/autokick inactive-roles give/take/unset/list/reset` | Roles given to or taken from inactive members (for the give/take roles action) |
+| `/autokick notify enabled:` | DM members when they're kicked or marked inactive (off by default) |
 | `/autokick warn days:` | DM members this many days before they're kicked (0 = off, the default) |
 | `/autokick logchannel [channel:]` | Post inactivity kicks (or whichever action is set) and warning DMs in a channel. Nothing else is posted: no setting or list changes, no quick-leave or linked-server bans (leave empty to turn off) |
 | `/autokick blacklist add/remove/list/reset` | Roles or members that are never kicked. `add`/`remove` take a role or member, or a `user-id` for someone not in the server |

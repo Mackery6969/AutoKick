@@ -473,6 +473,18 @@ test('warn sets, refuses and turns off the warning DM', async () => {
   assert.match(await warn(0), /already \*\*off\*\*/);
 });
 
+test('notify turns the DM on kick on and off (off by default)', async () => {
+  const api = fakeApi();
+  const notify = async (enabled) => (await runCommand(sub('notify', [{ name: 'enabled', type: 5, value: enabled }]), api)).content;
+
+  assert.match(await notify(false), /already \*\*off\*\*/);
+  assert.match(await notify(true), /now get a DM when they're kicked/);
+  assert.equal(api.state.cfg.notifyMembers, true);
+  assert.match(await notify(true), /already \*\*on\*\*/);
+  assert.match(await notify(false), /no longer get a DM/);
+  assert.equal(api.state.cfg.notifyMembers, false);
+});
+
 test('lowering the limit below the warning turns warnings off and says so', async () => {
   const api = fakeApi({ cfg: { ...baseConfig(), warnDays: 10 } });
   const reply = await runCommand(sub('days', [{ name: 'days', type: 4, value: 7 }]), api);

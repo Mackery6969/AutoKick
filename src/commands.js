@@ -20,6 +20,7 @@ const SUB = 1;
 const GROUP = 2;
 const STRING = 3;
 const INTEGER = 4;
+const BOOLEAN = 5;
 const USER = 6;
 const CHANNEL = 7;
 const ROLE = 8;
@@ -135,6 +136,12 @@ export const COMMANDS = [
             max_value: 364,
           },
         ],
+      },
+      {
+        type: SUB,
+        name: 'notify',
+        description: 'DM members when they are kicked or marked inactive (default: off)',
+        options: [{ type: BOOLEAN, name: 'enabled', description: 'Send the DM (true) or not (false)', required: true }],
       },
       {
         type: SUB,
@@ -614,6 +621,7 @@ const handlers = {
         { name: 'Inactivity limit', value: plural(cfg.days, 'day'), inline: true },
         { name: 'Action when inactive', value: w.label },
         { name: 'Warning DM', value: warnSetting(cfg), inline: true },
+        { name: 'DM when actioned', value: cfg.notifyMembers ? 'On' : 'Off', inline: true },
         { name: 'Log channel', value: cfg.logChannelId ? `<#${cfg.logChannelId}>` : 'Not set', inline: true },
         { name: 'Tracking since', value: ts(cfg.trackingSince, 'D'), inline: true },
         { name: 'Next check', value: cfg.enabled ? ts(firstKickAt(cfg, api)) : '—', inline: true },
@@ -861,7 +869,7 @@ const handlers = {
     if (!days) {
       return {
         content:
-          `✅ Warning DMs are **off**. Members only get a DM when they are ${w.done}. ` +
+          `✅ Warning DMs are **off**. ` +
           `Anyone already warned keeps the date they were given, so they won't be ${w.done} before it.`,
       };
     }
@@ -873,6 +881,22 @@ const handlers = {
     ];
     if (!cfg.enabled) lines.push('AutoKick is off, so no warnings go out until `/autokick enable`.');
     return { content: lines.join('\n') };
+  },
+
+  async notify({ api, opts }) {
+    const cfg = api.getConfig();
+    const on = Boolean(opts.enabled);
+    const w = actionWords(cfg);
+    if (Boolean(cfg.notifyMembers) === on) {
+      return { content: `DMs to members when they're ${w.done} are already **${on ? 'on' : 'off'}**.` };
+    }
+    cfg.notifyMembers = on;
+    api.saveConfig(cfg);
+    return {
+      content: on
+        ? `✅ Members now get a DM when they're ${w.done}, saying why (if their DMs are open).`
+        : `✅ Members no longer get a DM when they're ${w.done}. Warning DMs (\`/autokick warn\`) are a separate setting.`,
+    };
   },
 
   async action({ api, opts }) {
