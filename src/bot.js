@@ -122,6 +122,7 @@ function defaultConfig(now) {
     pauseRoles: [], // members with these roles don't lose time (plus auto-detected "Muted" roles)
     channels: { whitelist: [], blacklist: [] }, // where activity counts (channels, categories, threads)
     warnDays: 0, // DM members this many days before a kick (0 = off)
+    notifyMembers: false, // DM members when the action is taken on them
     quickLeave: { minutes: 0, banDays: 7 }, // ban people who leave within `minutes` of joining (0 = off)
     action: { type: 'kick', banDays: 7, give: [], take: [] }, // what happens to inactive members (see actionOf)
   };
@@ -1137,12 +1138,12 @@ export class AutoKickBot extends DurableObject {
   /** Carry out the configured action on a member who is past the limit. */
   async actOn(guildId, meta, cfg, member, result, budget) {
     const action = actionOf(cfg);
-    if (action.type === 'role') return this.markInactive(guildId, meta, action, member, result, budget);
-    return this.removeMember(guildId, meta, action, member, result, budget);
+    if (action.type === 'role') return this.markInactive(guildId, meta, cfg, action, member, result, budget);
+    return this.removeMember(guildId, meta, cfg, action, member, result, budget);
   }
 
   /** Kick, temp ban or soft ban. */
-  async removeMember(guildId, meta, action, member, result, budget) {
+  async removeMember(guildId, meta, cfg, action, member, result, budget) {
     const duration = formatDuration(result.inactiveMs);
     const server = `**${escapeMarkdown(meta.name)}**`;
     const why = `because you hadn't sent a message or joined a voice channel there in ${duration}`;
@@ -1152,14 +1153,16 @@ export class AutoKickBot extends DurableObject {
     this.sql.exec('DELETE FROM joins WHERE guild_id = ? AND user_id = ?', guildId, member.id);
 
     // DM first: once they're out of the server the bot usually can't message them. DMs closed: carry on.
-    await this.sendDm(
-      member.id,
-      action.type === 'tempban'
-        ? `You were banned from ${server} for ${plural(action.banDays, 'day')} ${why}. ` +
-            `The ban ends ${unix(expiresAt)} (${unix(expiresAt, 'f')}), and you're welcome to rejoin after that.`
-        : `You were removed from ${server} ${why}. You're welcome to rejoin any time.`,
-      budget,
-    );
+    if (cfg.notifyMembers) {
+      await this.sendDm(
+        member.id,
+        action.type === 'tempban'
+          ? `You were banned from ${server} for ${plural(action.banDays, 'day')} ${why}. ` +
+              `The ban ends ${unix(expiresAt)} (${unix(expiresAt, 'f')}), and you're welcome to rejoin after that.`
+          : `You were removed from ${server} ${why}. You're welcome to rejoin any time.`,
+        budget,
+      );
+    }
 
     try {
       if (action.type === 'kick') {
@@ -1216,7 +1219,7 @@ export class AutoKickBot extends DurableObject {
    * Role action: give and take the configured roles, remembering exactly what
    * changed so it can be undone once they're active again.
    */
-  async markInactive(guildId, meta, action, member, result, budget) {
+  async markInactive(guildId, meta, cfg, action, member, result, budget) {
     const duration = formatDuration(result.inactiveMs);
     const reason = `AutoKick: inactive for ${duration}`;
     // Pick up an earlier attempt that was cut short, so its changes still get undone later.
@@ -1262,7 +1265,7 @@ export class AutoKickBot extends DurableObject {
       added.length ? `gave ${added.map((id) => `<@&${id}>`).join(', ')}` : '',
       removed.length ? `took ${removed.map((id) => `<@&${id}>`).join(', ')}` : '',
     ].filter(Boolean);
-    if (changes.length) {
+    if (changes.length && cfg.notifyMembers) {
       await this.sendDm(
         member.id,
         `You've been marked as inactive in **${escapeMarkdown(meta.name)}** because you hadn't sent a message ` +
