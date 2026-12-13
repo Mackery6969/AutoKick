@@ -473,6 +473,18 @@ test('warn sets, refuses and turns off the warning DM', async () => {
   assert.match(await warn(0), /already \*\*off\*\*/);
 });
 
+test('logactions turns kick posts in the log channel on and off (off by default)', async () => {
+  const api = fakeApi();
+  const toggle = async (enabled) => (await runCommand(sub('logactions', [{ name: 'enabled', type: 5, value: enabled }]), api)).content;
+
+  assert.match(await toggle(false), /already \*\*off\*\*/);
+  assert.match(await toggle(true), /will now be posted in the log channel \(none is set yet/);
+  assert.equal(api.state.cfg.logActions, true);
+  assert.match(await toggle(true), /already \*\*on\*\*/);
+  assert.match(await toggle(false), /no longer posted/);
+  assert.equal(api.state.cfg.logActions, false);
+});
+
 test('notify turns the DM on kick on and off (off by default)', async () => {
   const api = fakeApi();
   const notify = async (enabled) => (await runCommand(sub('notify', [{ name: 'enabled', type: 5, value: enabled }]), api)).content;

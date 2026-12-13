@@ -177,6 +177,12 @@ export const COMMANDS = [
       },
       {
         type: SUB,
+        name: 'logactions',
+        description: 'Post each kick (or other action) in the log channel (default: off)',
+        options: [{ type: BOOLEAN, name: 'enabled', description: 'Post them (true) or not (false)', required: true }],
+      },
+      {
+        type: SUB,
         name: 'logchannel',
         description: 'Set where kicks are logged (leave empty to turn logging off)',
         options: [
@@ -366,6 +372,11 @@ const MAX_ACTION_ROLES = 5;
 const roleMentions = (ids) => ids.map((id) => `<@&${id}>`).join(', ');
 
 /** Wording for the configured inactivity action. */
+/** What the log channel gets, given the settings. */
+function loggedThings(cfg) {
+  return cfg.logActions ? 'kicks and warning DMs' : 'warning DMs';
+}
+
 function actionWords(cfg) {
   const action = actionOf(cfg);
   const done = ACTION_DONE[action.type] ?? 'kicked';
@@ -623,6 +634,7 @@ const handlers = {
         { name: 'Warning DM', value: warnSetting(cfg), inline: true },
         { name: 'DM when actioned', value: cfg.notifyMembers ? 'On' : 'Off', inline: true },
         { name: 'Log channel', value: cfg.logChannelId ? `<#${cfg.logChannelId}>` : 'Not set', inline: true },
+        { name: 'Log actions', value: cfg.logActions ? 'On' : 'Off', inline: true },
         { name: 'Tracking since', value: ts(cfg.trackingSince, 'D'), inline: true },
         { name: 'Next check', value: cfg.enabled ? ts(firstKickAt(cfg, api)) : '—', inline: true },
         {
@@ -949,19 +961,35 @@ const handlers = {
     return { content: lines.join('\n') };
   },
 
+  async logactions({ api, opts }) {
+    const cfg = api.getConfig();
+    const on = Boolean(opts.enabled);
+    const w = actionWords(cfg);
+    if (Boolean(cfg.logActions) === on) {
+      return { content: `Posting members who are ${w.done} in the log channel is already **${on ? 'on' : 'off'}**.` };
+    }
+    cfg.logActions = on;
+    api.saveConfig(cfg);
+    if (!on) return { content: `✅ Members who are ${w.done} are no longer posted in the log channel.` };
+    const where = cfg.logChannelId
+      ? `<#${cfg.logChannelId}>`
+      : 'the log channel (none is set yet: pick one with `/autokick logchannel`)';
+    return { content: `✅ Each member who is ${w.done} will now be posted in ${where}.` };
+  },
+
   async logchannel({ api, opts, userId }) {
     const cfg = api.getConfig();
     if (!opts.channel) {
       cfg.logChannelId = null;
       api.saveConfig(cfg);
-      return { content: 'Kick logging is now **off**.' };
+      return { content: 'Logging is now **off**.' };
     }
     const previous = cfg.logChannelId;
     cfg.logChannelId = opts.channel;
     api.saveConfig(cfg);
     try {
       // The one message outside kicks and warnings: it checks the bot can post here.
-      await api.log(`📋 AutoKick will post kicks and warning DMs here (set by <@${userId}>).`);
+      await api.log(`📋 AutoKick will post ${loggedThings(cfg)} here (set by <@${userId}>).`);
     } catch (err) {
       cfg.logChannelId = previous;
       api.saveConfig(cfg);
@@ -971,7 +999,11 @@ const handlers = {
           'Give me View Channel and Send Messages there, then try again.',
       };
     }
-    return { content: `✅ Kicks will be logged in <#${opts.channel}>.` };
+    return {
+      content:
+        `✅ I'll post ${loggedThings(cfg)} in <#${opts.channel}>.` +
+        (cfg.logActions ? '' : ' Kicks themselves aren\'t posted unless you turn on `/autokick logactions`.'),
+    };
   },
 };
 
