@@ -27,7 +27,7 @@ Choose with `/autokick action type:`. Kicking is the default.
 
 With the role action, make sure inactive members can still send a message or join voice somewhere (a "welcome back" channel, say). Otherwise they can't become active again to get their roles back.
 
-The action is posted in the log channel, if one is set. Members can also get a DM explaining what happened (if their DMs are open), but that's off by default: turn it on with `/autokick notify enabled:true`. Switching the action while AutoKick is on starts a new one-hour grace period.
+The action can also be posted in the log channel, but that's off by default: turn it on with `/autokick logactions enabled:true`. Members can also get a DM explaining what happened (if their DMs are open), but that's off by default: turn it on with `/autokick notify enabled:true`. Switching the action while AutoKick is on starts a new one-hour grace period.
 
 ## Who is never kicked
 
@@ -63,7 +63,7 @@ These are extras, separate from inactivity kicks. **Every one is off until you s
 - People kicked by a moderator or another bot (a verification bot, say) aren't banned, as long as the bot has **View Audit Log** so it can tell a kick from a leave.
 - The bot needs **Ban Members**. `/quickleave` warns if either permission is missing.
 - Bans show up in Server Settings → Bans with the date they end. Unban someone there to let them back early. If a moderator replaces the ban with their own, the bot leaves it in place.
-- Quick-leave bans aren't posted in the log channel (it only gets inactivity kicks and warnings).
+- Quick-leave bans aren't posted in the log channel (it only gets warnings, plus inactivity kicks if `/autokick logactions` is on).
 
 ### Automatic slow mode
 
@@ -135,7 +135,8 @@ The bot needs **Ban Members**, **Moderate Members** and/or **Manage Roles** in t
 | `/autokick inactive-roles give/take/unset/list/reset` | Roles given to or taken from inactive members (for the give/take roles action) |
 | `/autokick notify enabled:` | DM members when they're kicked or marked inactive (off by default) |
 | `/autokick warn days:` | DM members this many days before they're kicked (0 = off, the default) |
-| `/autokick logchannel [channel:]` | Post inactivity kicks (or whichever action is set) and warning DMs in a channel. Nothing else is posted: no setting or list changes, no quick-leave or linked-server bans (leave empty to turn off) |
+| `/autokick logactions enabled:` | Post each inactivity kick (or whichever action is set) in the log channel (off by default) |
+| `/autokick logchannel [channel:]` | Post warning DMs in a channel, plus kicks if `/autokick logactions` is on. Nothing else is posted: no setting or list changes, no quick-leave or linked-server bans (leave empty to turn off) |
 | `/autokick blacklist add/remove/list/reset` | Roles or members that are never kicked. `add`/`remove` take a role or member, or a `user-id` for someone not in the server |
 | `/autokick whitelist add/remove/list/reset` | Roles or members that can be kicked even if they have a blacklisted role (same options as the blacklist) |
 | `/autokick channel-whitelist add/remove/list/reset` | If set, only activity in these channels/categories counts |

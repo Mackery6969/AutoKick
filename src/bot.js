@@ -123,6 +123,7 @@ function defaultConfig(now) {
     channels: { whitelist: [], blacklist: [] }, // where activity counts (channels, categories, threads)
     warnDays: 0, // DM members this many days before a kick (0 = off)
     notifyMembers: false, // DM members when the action is taken on them
+    logActions: false, // post each kick/ban/role action in the log channel
     quickLeave: { minutes: 0, banDays: 7 }, // ban people who leave within `minutes` of joining (0 = off)
     action: { type: 'kick', banDays: 7, give: [], take: [] }, // what happens to inactive members (see actionOf)
   };
@@ -1212,7 +1213,7 @@ export class AutoKickBot extends DurableObject {
       tempban: `🔨 Banned ${who} for ${plural(action.banDays, 'day')}: ${reason}. Unbanned automatically ${unix(expiresAt)}.`,
       softban: `🧹 Soft-banned ${who} (removed, and their messages from the last 7 days deleted): ${reason}.`,
     }[action.type];
-    await this.logSafely(guildId, line, budget);
+    if (cfg.logActions) await this.logSafely(guildId, line, budget);
   }
 
   /**
@@ -1273,6 +1274,7 @@ export class AutoKickBot extends DurableObject {
         budget,
       );
     }
+    if (!cfg.logActions) return;
     await this.logSafely(
       guildId,
       `🏷️ Marked ${who} inactive (${changes.join('; ') || 'their roles were already set'}): ` +
