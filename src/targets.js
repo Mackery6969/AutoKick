@@ -39,3 +39,13 @@ export function formatList(list) {
   }
   return text;
 }
+
+/** Join lines for an embed description, cutting off with "…and N more." before Discord's limit. */
+export function fitLines(parts, max = 3900) {
+  let text = '';
+  for (const [i, part] of parts.entries()) {
+    if (text.length + part.length > max) return `${text}\n…and ${parts.length - i} more.`;
+    text += (text ? '\n' : '') + part;
+  }
+  return text;
+}

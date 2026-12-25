@@ -53,6 +53,7 @@ These are extras, separate from inactivity kicks. **Every one is off until you s
 | [Quick-leave bans](#quick-leave-bans) | `/quickleave` gets `minutes` above 0 |
 | [Automatic slow mode](#automatic-slow-mode) | a channel is added with `/slowmode add channel:` |
 | [Linked servers](#linked-servers) | two servers link with `/link create` + `/link join` **and** both turn sharing on with `/link share` |
+| [Strikes](#strikes) | a moderator gives one with `/strike give`; nothing automatic happens until you add a step with `/strike-config step` |
 
 ### Quick-leave bans
 
@@ -116,9 +117,33 @@ What gets shared:
 
 The bot needs **Ban Members**, **Moderate Members** and/or **Manage Roles** in the servers that receive, depending on what they accept. `/link share` warns if one is missing. Copies aren't posted in the log channel; the ban or timeout reason says which server it came from. Either server can unlink at any time with `/link remove`.
 
+### Strikes
+
+Moderators give strikes with `/strike give`, and you choose what happens at each number of them. These have nothing to do with the inactivity warnings, and the `/autokick` blacklist doesn't protect anyone from them. For example:
+
+```
+/strike-config step strikes:2 action:Time out duration:12h
+/strike-config step strikes:3 action:Kick
+/strike-config step strikes:5 action:Temporary ban duration:30d
+```
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `step` / `remove-step` | none | Up to 10 steps: time out (up to 28 days), kick, temporary ban (up to 365 days), permanent ban, or give a role. Durations look like `30m`, `12h`, `7d` or `2w` |
+| `expire` | never | Days until a strike stops counting. Applies to strikes already given too |
+| `dm` | on | DM the member the reason, their total, and what happens next |
+| `logchannel` | off | Where strikes are posted. Separate from the `/autokick` log channel |
+
+- A strike can be worth more than one (`count:`). If it skips past several steps, only the highest one happens. Between steps nothing happens, and every strike past the last step repeats it.
+- Moderators can only change strikes of members whose highest role is below theirs, and never their own. Bots and the server owner can't have strikes.
+- Strikes stay when someone leaves, so rejoining doesn't clear them.
+- Removing a strike doesn't undo a time-out, ban or role it caused. Lift that by hand.
+- Time-outs and bans from strikes aren't shared with linked servers.
+- The bot needs the permission for each step you use (**Moderate Members**, **Kick Members**, **Ban Members** or **Manage Roles**), and its role above the member's (or above the role it gives).
+
 ## Commands
 
-`/autokick`, `/slowmode`, `/quickleave` and `/link` can only be seen and used by members with **Manage Server** by default (`/activity` and `/ping` are for everyone). You can change that per command in Server Settings → Integrations.
+`/autokick`, `/slowmode`, `/quickleave`, `/link` and `/strike-config` can only be seen and used by members with **Manage Server** by default (`/activity` and `/ping` are for everyone, and `/strike` needs **Moderate Members** instead, which Discord calls Timeout Members). You can change that per command in Server Settings → Integrations.
 
 **Inactivity kicks** (`/autokick`):
 
@@ -136,7 +161,7 @@ The bot needs **Ban Members**, **Moderate Members** and/or **Manage Roles** in t
 | `/autokick notify enabled:` | DM members when they're kicked or marked inactive (off by default) |
 | `/autokick warn days:` | DM members this many days before they're kicked (0 = off, the default) |
 | `/autokick logactions enabled:` | Post each inactivity kick (or whichever action is set) in the log channel (off by default) |
-| `/autokick logchannel [channel:]` | Post warning DMs in a channel, plus kicks if `/autokick logactions` is on. Nothing else is posted: no setting or list changes, no quick-leave or linked-server bans (leave empty to turn off) |
+| `/autokick logchannel [channel:]` | Post warning DMs in a channel, plus kicks if `/autokick logactions` is on. Nothing else is posted: no setting or list changes, no strikes, quick-leave or linked-server bans (leave empty to turn off) |
 | `/autokick blacklist add/remove/list/reset` | Roles or members that are never kicked. `add`/`remove` take a role or member, or a `user-id` for someone not in the server |
 | `/autokick whitelist add/remove/list/reset` | Roles or members that can be kicked even if they have a blacklisted role (same options as the blacklist) |
 | `/autokick channel-whitelist add/remove/list/reset` | If set, only activity in these channels/categories counts |
@@ -154,6 +179,10 @@ The bot needs **Ban Members**, **Moderate Members** and/or **Manage Roles** in t
 | `/link list` / `/link remove server:` | What's shared with each linked server / unlink one |
 | `/link roles add/remove/list` | Roles kept in sync with same-named roles in linked servers |
 | `/link exempt add/remove/list/reset` | Roles and members linked servers never touch |
+| `/strike give member: [reason:] [count:]` | Give a member a strike |
+| `/strike remove member: [id:]` / `/strike clear member:` | Take back their latest (or a numbered) strike / delete their whole history |
+| `/strike list [member:]` | One member's strike history, or everyone with strikes |
+| `/strike-config show/step/remove-step/expire/dm/logchannel/reset` | What strikes do in this server |
 
 **For everyone:**
 
@@ -203,10 +232,10 @@ Permissions its role needs, depending on what you use:
 
 | Permission | For |
 | --- | --- |
-| Kick Members | Kicking inactive members (the default action) |
-| Ban Members | Temporary and soft bans, quick-leave bans, bans from linked servers |
-| Manage Roles | The give/take roles action, roles from linked servers |
-| Moderate Members | Timeouts from linked servers |
+| Kick Members | Kicking inactive members (the default action), strike kicks |
+| Ban Members | Temporary and soft bans, quick-leave bans, bans from linked servers, strike bans |
+| Manage Roles | The give/take roles action, roles from linked servers, strike roles |
+| Moderate Members | Timeouts from linked servers, strike time-outs |
 | Manage Channels | Automatic slow mode |
 | View Audit Log | Optional: lets quick-leave bans skip people a moderator kicked |
 
@@ -247,7 +276,7 @@ Logs: Cloudflare dashboard → **Workers & Pages → autokick → Logs**, or run
 npm test
 ```
 
-Tests need Node 22.13 or newer: the linked-server tests use Node's built-in SQLite.
+Tests need Node 22.13 or newer: the linked-server and strike tests use Node's built-in SQLite.
 
 `npm run dev` runs the Worker locally (copy `.dev.vars.example` to `.dev.vars` first). Slash commands need a public URL though, so test those on the deployed Worker.
 
@@ -261,7 +290,9 @@ Tests need Node 22.13 or newer: the linked-server tests use Node's built-in SQLi
 | `src/link-commands.js` | The `/link` command definition and replies |
 | `src/linking.js` | Linked servers: link codes, and copying bans, timeouts and roles between servers |
 | `src/slowmode.js` | Automatic slow mode: counting messages and adjusting channels |
-| `src/targets.js` | Reading "role, member or user ID" command options |
+| `src/strike-commands.js` | The `/strike` and `/strike-config` command definitions and replies |
+| `src/strikes.js` | Strikes: storing them and carrying out the configured steps |
+| `src/targets.js` | Reading "role, member or user ID" command options, and formatting lists |
 | `src/policy.js` | The rules (blacklist/whitelist, inactivity, downtime, slow mode scale, link settings) |
 | `src/discord.js` | Discord API calls and the "can the bot kick this member" check |
 | `src/verify.js` | Checks Discord's signature on incoming slash commands |

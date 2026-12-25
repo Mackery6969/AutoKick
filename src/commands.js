@@ -14,7 +14,8 @@ import {
 import { snowflakeTime } from './discord.js';
 import { LINK_COMMAND, runLinkCommand } from './link-commands.js';
 import { MAX_SLOWMODE_CHANNELS } from './slowmode.js';
-import { formatList, resolveTarget, targetOptions } from './targets.js';
+import { runStrikeCommand, STRIKE_COMMAND, STRIKE_CONFIG_COMMAND } from './strike-commands.js';
+import { fitLines, formatList, resolveTarget, targetOptions } from './targets.js';
 
 const SUB = 1;
 const GROUP = 2;
@@ -279,6 +280,8 @@ export const COMMANDS = [
     ],
   },
   LINK_COMMAND,
+  STRIKE_COMMAND,
+  STRIKE_CONFIG_COMMAND,
   {
     name: 'activity',
     description: 'See when you or another member was last active',
@@ -484,16 +487,6 @@ function actionPowerWarning(results, assessed, cfg) {
 /** When the next kicks can happen, taking the post-enable grace period into account. */
 function firstKickAt(cfg, api) {
   return Math.max(cfg.armedAt ?? 0, api.nextSweepAt());
-}
-
-/** Join lines for an embed description, cutting off with "…and N more." before Discord's limit. */
-function fitLines(parts, max = 3900) {
-  let text = '';
-  for (const [i, part] of parts.entries()) {
-    if (text.length + part.length > max) return `${text}\n…and ${parts.length - i} more.`;
-    text += (text ? '\n' : '') + part;
-  }
-  return text;
 }
 
 // ---------------------------------------------------------------- leaderboard
@@ -1497,6 +1490,7 @@ export async function runCommand(interaction, api) {
     opts: Object.fromEntries((sub?.options ?? []).map((o) => [o.name, o.value])),
   };
   if (interaction.data.name === 'link') return runLinkCommand(ctx, group, sub?.name);
+  if (['strike', 'strike-config'].includes(interaction.data.name)) return runStrikeCommand(ctx, interaction.data.name, sub.name);
   if (interaction.data.name === 'slowmode') return editSlowmode(ctx, sub.name);
   if (group === 'pause') return editPauseRoles(ctx, sub.name);
   if (group === 'inactive-roles') return editInactiveRoles(ctx, sub.name);

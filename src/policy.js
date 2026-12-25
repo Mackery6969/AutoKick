@@ -318,6 +318,59 @@ export function countsForSlowmode(cfg, userId, roleIds = []) {
   return !users.includes(userId) && !roleIds.some((id) => roles.includes(id));
 }
 
+// ---------------------------------------------------------------- strikes
+
+/**
+ * Strike settings. `steps` is sorted by `at` (number of strikes); each is
+ * { at, type: 'timeout'|'kick'|'tempban'|'ban'|'role', ms? (timeout, tempban), roleId? (role) }.
+ */
+export function strikeSettings(cfg) {
+  return { steps: [], expireDays: 0, dm: true, logChannelId: null, ...cfg?.strikes };
+}
+
+/**
+ * The step to carry out when a member goes from `before` to `after` strikes:
+ * the highest one just reached. Past the last step, every strike repeats it.
+ */
+export function strikeStepFor(steps, before, after) {
+  const reached = steps.filter((s) => s.at <= after).at(-1);
+  if (!reached) return null;
+  return reached.at > before || reached === steps.at(-1) ? reached : null;
+}
+
+export const nextStrikeStep = (steps, total) => steps.find((s) => s.at > total) ?? null;
+
+/** "timed out for 1 hour", "kicked", ... `roleName` turns a role ID into text (a mention by default). */
+export function strikeStepDone(step, roleName = (id) => `<@&${id}>`) {
+  switch (step.type) {
+    case 'timeout':
+      return `timed out for ${formatSpan(step.ms)}`;
+    case 'tempban':
+      return `banned for ${formatSpan(step.ms)}`;
+    case 'ban':
+      return 'banned permanently';
+    case 'role':
+      return `given ${roleName(step.roleId)}`;
+    default:
+      return 'kicked';
+  }
+}
+
+const SPAN_UNITS = { m: 60_000, h: 60 * 60_000, d: DAY_MS, w: 7 * DAY_MS };
+
+/** "30m", "12 hours", "7d", "2w" -> milliseconds, or null if it isn't a duration. */
+export function parseSpan(text) {
+  const match = /^(\d+)\s*(m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?)$/i.exec(String(text).trim());
+  return match ? Number(match[1]) * SPAN_UNITS[match[2][0].toLowerCase()] : null;
+}
+
+/** Exact text for a whole number of minutes, in the largest unit that fits: "90 minutes", "12 hours", "7 days". */
+export function formatSpan(ms) {
+  const [size, word] = [[DAY_MS, 'day'], [60 * 60_000, 'hour'], [60_000, 'minute']].find(([unit]) => ms % unit === 0) ?? [60_000, 'minute'];
+  const n = Math.round(ms / size);
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 // ---------------------------------------------------------------- server linking
 
 export const LINK_KINDS = ['bans', 'timeouts', 'roles'];

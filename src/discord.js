@@ -145,6 +145,9 @@ function highestPosition(meta, roleIds) {
   return highest;
 }
 
+/** Is `a`'s highest role above `b`'s? */
+export const outranks = (meta, a, b) => highestPosition(meta, a.roleIds) > highestPosition(meta, b.roleIds);
+
 export const PERM_BAN_MEMBERS = 1n << 2n;
 export const PERM_VIEW_AUDIT_LOG = 1n << 7n;
 export const PERM_MANAGE_ROLES = 1n << 28n;
