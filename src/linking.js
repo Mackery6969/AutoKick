@@ -51,6 +51,7 @@ export const linkMethods = {
       guild_id TEXT NOT NULL, user_id TEXT NOT NULL, roles TEXT NOT NULL, PRIMARY KEY (guild_id, user_id))`);
 
     this.ownBanMarks = new Map(); // "guild:user" -> when the bot banned/unbanned them itself
+    this.ownTimeouts = new Map(); // "guild:user" -> end of a timeout the bot set for strikes (not shared)
     this.expectedRoleChanges = new Map(); // "guild:user:role:+|-" -> when a link job made that change
   },
 
@@ -120,6 +121,7 @@ export const linkMethods = {
     for (const map of [this.ownBanMarks, this.expectedRoleChanges]) {
       for (const [key, at] of map) if (at < cutoff) map.delete(key);
     }
+    for (const [key, until] of this.ownTimeouts) if (until < Date.now()) this.ownTimeouts.delete(key);
   },
 
   queueLinkJob(kind, source, target, userId, data = {}) {
@@ -180,7 +182,8 @@ export const linkMethods = {
         const ours = copy && Math.abs(copy.until - until) < 1000; // the timeout a link job just applied
         if (!ours) {
           if (copy) this.sql.exec('DELETE FROM linked_timeouts WHERE guild_id = ? AND user_id = ?', guildId, record.id);
-          for (const target of this.linkTargets(guildId, 'timeouts', cfg)) {
+          const forStrikes = Math.abs((this.ownTimeouts.get(`${guildId}:${record.id}`) ?? 0) - until) < 1000;
+          for (const target of forStrikes ? [] : this.linkTargets(guildId, 'timeouts', cfg)) {
             this.queueLinkJob('timeout', guildId, target, record.id, { until, username: record.username });
           }
         }

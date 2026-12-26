@@ -52,6 +52,7 @@ import {
 import { COMMANDS, runCommand } from './commands.js';
 import { linkMethods } from './linking.js';
 import { slowmodeMethods } from './slowmode.js';
+import { strikeMethods } from './strikes.js';
 
 const ALARM_MS = 60_000; // check in once a minute (also keeps the object in memory)
 const SWEEP_INTERVAL_MS = 60 * 60_000; // look for inactive members hourly
@@ -165,7 +166,7 @@ export class AutoKickBot extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS quick_leaves (
       guild_id TEXT NOT NULL, user_id TEXT NOT NULL, username TEXT, joined_at INTEGER NOT NULL, left_at INTEGER NOT NULL,
       PRIMARY KEY (guild_id, user_id))`);
-    // kind: 'quickleave', 'inactive' (temp ban action) or 'softban' (lifted right away).
+    // kind: 'quickleave', 'inactive' (temp ban action), 'strike' or 'softban' (lifted right away).
     this.sql.exec(`CREATE TABLE IF NOT EXISTS temp_bans (
       guild_id TEXT NOT NULL, user_id TEXT NOT NULL, username TEXT, banned_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
       kind TEXT NOT NULL DEFAULT 'quickleave', PRIMARY KEY (guild_id, user_id))`);
@@ -183,6 +184,7 @@ export class AutoKickBot extends DurableObject {
     this.migrateMemberLists();
     this.initLinks();
     this.initSlowmode();
+    this.initStrikes();
 
     this.ws = null;
     this.ready = false;
@@ -408,6 +410,7 @@ export class AutoKickBot extends DurableObject {
       this.sql.exec(`DELETE FROM ${table} WHERE guild_id = ?`, guildId);
     }
     this.forgetGuildLinks(guildId);
+    this.forgetGuildStrikes(guildId);
     this.recent.delete(guildId);
     this.channelParents.delete(guildId);
     this.guildCache.delete(guildId);
@@ -1478,7 +1481,7 @@ export class AutoKickBot extends DurableObject {
   async liftTempBan(row, budget) {
     const { guild_id: guildId, user_id: userId } = row;
     const forget = () => this.forgetTempBan(guildId, userId);
-    const what = { quickleave: 'quick-leave ban', inactive: 'temporary ban for inactivity', softban: 'soft ban' }[row.kind] ?? 'ban';
+    const what = { quickleave: 'quick-leave ban', inactive: 'temporary ban for inactivity', softban: 'soft ban', strike: 'temporary ban for strikes' }[row.kind] ?? 'ban';
     try {
       const ban = await this.findBan(guildId, userId, budget);
       if (!ban) return forget(); // someone already unbanned them
@@ -1591,6 +1594,14 @@ export class AutoKickBot extends DurableObject {
       linkRemove: (query) => this.unlink(guildId, query),
       linkRoleMatches: () => this.linkRoleMatches(guildId, budget),
       linkSeedRole: (roleId) => this.seedSharedRole(guildId, roleId, budget),
+      // Strikes
+      giveStrike: (strike) => this.giveStrike(guildId, strike, budget),
+      removeStrike: (strike) => this.removeStrike(guildId, strike, budget),
+      clearStrikes: (strike) => this.clearStrikes(guildId, strike, budget),
+      strikeHistory: (userId) => this.strikeHistory(guildId, userId),
+      strikeTop: () => this.strikeTop(guildId),
+      checkStrikeStep: (step) => this.checkStrikeStep(guildId, step, budget),
+      logStrike: (content) => this.logStrike(guildId, content, budget),
       quickLeaveBanCount: () =>
         this.sql.exec("SELECT COUNT(*) AS n FROM temp_bans WHERE guild_id = ? AND kind = 'quickleave'", guildId).toArray()[0].n,
       log: (content) => this.log(guildId, content, budget),
@@ -1602,5 +1613,5 @@ export class AutoKickBot extends DurableObject {
   }
 }
 
-// Linked servers (linking.js) and automatic slow mode (slowmode.js) live in their own files.
-Object.assign(AutoKickBot.prototype, linkMethods, slowmodeMethods);
+// Linked servers (linking.js), automatic slow mode (slowmode.js) and strikes (strikes.js) live in their own files.
+Object.assign(AutoKickBot.prototype, linkMethods, slowmodeMethods, strikeMethods);
